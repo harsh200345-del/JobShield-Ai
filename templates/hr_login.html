@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}HR Verification Portal Login | JobShield AI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="custom-card shadow-lg border-top border-4 border-primary">
+                <div class="card-body p-4 p-md-5">
+                    
+                    <div class="text-center mb-4">
+                        <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-circle mb-3" style="width: 70px; height: 70px;">
+                            <i class="bi bi-person-badge-fill fs-1"></i>
+                        </div>
+                        <h4 class="fw-bold mb-1 text-dark">HR & Placement Verification Portal</h4>
+                        <p class="text-muted small mb-0">Dual-Detection Stage 2: Human-in-the-Loop Corporate Audit</p>
+                    </div>
+
+                    <!-- 1-Click Quick Demo Sign-in for Evaluators / Hackathon Judges -->
+                    <div class="p-3 mb-4 rounded-3 bg-light border border-primary border-opacity-25 text-center">
+                        <div class="small fw-bold text-primary mb-1">
+                            <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Quick Demo Access (For Evaluators)
+                        </div>
+                        <p class="small text-muted mb-2">Test the HR portal with pre-configured Corporate Verification credentials.</p>
+                        <a href="{{ url_for('hr_demo_login') }}" class="btn btn-outline-primary btn-sm w-100 fw-semibold rounded-pill">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> 1-Click Demo Sign-in as Priya Mehta (Lead HR Verifier)
+                        </a>
+                    </div>
+
+                    <div class="position-relative text-center my-3">
+                        <hr>
+                        <span class="position-absolute top-50 start-50 translate-middle bg-white px-2 small text-muted">or sign in with credentials</span>
+                    </div>
+
+                    <form action="{{ url_for('hr_login') }}" method="POST">
+                        <div class="mb-3">
+                            <label for="username" class="form-label small fw-bold text-secondary">HR Officer Username</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-person text-muted"></i></span>
+                                <input type="text" class="form-control" id="username" name="username" value="hr_admin" required placeholder="e.g. hr_admin">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label small fw-bold text-secondary">Password</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-key text-muted"></i></span>
+                                <input type="password" class="form-control" id="password" name="password" value="admin123" required placeholder="Enter password">
+                            </div>
+                            <div class="form-text small">Default demo credentials: <code>hr_admin</code> / <code>admin123</code></div>
+                        </div>
+
+                        <div class="d-grid mt-4">
+                            <button type="submit" class="btn btn-primary py-2 fw-bold shadow-sm">
+                                <i class="bi bi-shield-check me-1"></i> Sign In to HR Portal
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="mt-4 pt-3 border-top text-center">
+                        <a href="{{ url_for('index') }}" class="small text-secondary text-decoration-none">
+                            <i class="bi bi-arrow-left me-1"></i> Back to Public Student Scanner
+                        </a>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Explanatory note -->
+            <div class="text-center mt-3 small text-muted">
+                <i class="bi bi-shield-lock me-1"></i> JobShield Dual-Detection Engine: AI heuristics flag warning signs, then verified corporate HR & college placement cells authenticate offer letters.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

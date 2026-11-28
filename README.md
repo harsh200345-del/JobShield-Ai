@@ -36,28 +36,32 @@ College students and fresh graduates receive internship and entry-level job offe
 
 ---
 
-## 🚀 The 4-Step Assessment Workflow
+## 🚀 The Dual-Detection Assessment Workflow (AI + HR Portal)
 
 ```
-[01 SUBMIT] ────────► [02 EXTRACT] ────────► [03 ANALYZE] ────────► [04 EXPLAIN]
-Paste job text        Read role, company,    Rules + NLP identify   Risk level, reasons,
-or upload PDF         pay, fees & contacts   suspicious indicators  & next-step checklist
+[01 SUBMIT] ────────► [02 STAGE 1: AI SCAN] ────────► [03 STAGE 2: HR AUDIT] ────────► [04 VERIFIED SEAL]
+Candidate pastes      Rule Engine + Heuristic NLP     Corporate HR / Placement Cell     Dual-Certified Public
+offer letter / PDF    detects 5 risk dimensions       authenticates & signs decision     Report with Verification Seal
 ```
 
-1. **01 SUBMIT:** Paste job posting text / chat transcript or upload an offer letter PDF (`.pdf` or `.txt`).
-2. **02 EXTRACT:** High-performance PyMuPDF (`fitz`) and NLP regex parser automatically extract company name, role designation, stipend/salary, upfront fee demands, recruiter email domains, phone numbers, and messaging channels.
-3. **03 ANALYZE:** Evaluates the document across 5 weighted safety vectors:
-   * **Financial Demands & Upfront Fees** (Critical)
-   * **Communication & Contact Channels** (High)
-   * **Promise Realism & Effort-Reward Disconnect** (Medium-High)
-   * **Role Clarity & Task Specificity** (Medium)
-   * **Pressure Tactics & Artificial Scarcity** (Medium)
-4. **04 EXPLAIN:** Generates an explainable safety score (0–100), risk tier (LOW, MEDIUM, HIGH), contextual reasons linked to exact text excerpts, multi-dimensional Chart.js radar visualization, and an interactive verification checklist.
+1. **01 SUBMIT:** Candidate pastes job description / offer letter text or uploads a PDF (`.pdf` or `.txt`), with optional candidate identification and auto-queueing for HR verification.
+2. **02 STAGE 1 — AI PRE-SCREENING (Immediate):**
+   * High-performance text parsing with PyMuPDF.
+   * Evaluates 5 safety vectors: Upfront fees, unverified domains/messaging, unrealistic claims, role vagueness, pressure tactics.
+   * Computes risk score (0–100), risk tier (LOW, MEDIUM, HIGH), and flags specific excerpt evidence.
+3. **03 STAGE 2 — CORPORATE HR VERIFICATION PORTAL (Human-in-the-Loop):**
+   * Accessible via `/hr` with dedicated dashboard, KPI metrics, and pending queue.
+   * HR Officers / Placement cells inspect the full candidate document alongside Stage 1 AI findings.
+   * HR records official verification determination (`VERIFIED_GENUINE`, `FLAGGED_SCAM`, or `REQUIRES_INFO`), officer credentials, and candidate guidance.
+4. **04 DUAL-CERTIFIED REPORT:**
+   * The candidate's report displays both verification layers: automated AI indicators + the official corporate HR seal and verdict.
 
 ---
 
 ## ✨ Key Features & Innovation
 
+* **Dual-Layer Detection:** Unifies automated AI rule heuristics (Stage 1) with official human verification by corporate HR & placement officers (Stage 2).
+* **Corporate HR Verification Portal:** Dedicated dashboard (`/hr`) with 1-click review, fast-track approvals/scam flagging, and auditor credential tracking.
 * **Document Reading:** Seamlessly extracts text and metadata from PDF offer letters using PyMuPDF (`fitz`) with OCR/PyPDF fallback.
 * **Explainable Risk Report:** Every detected red flag is tied to the exact excerpt found in the document, explaining *why* it deserves attention and *what specific action* the student should take.
 * **Anti-Fraud Negation Intelligence:** Distinguishes genuine fee demands from corporate anti-scam warnings (e.g., "The company never solicits training fees").

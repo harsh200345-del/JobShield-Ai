@@ -1,17 +1,19 @@
 """
 JobShield AI - Main Flask Web Application
-Hackathon Project: AI Fake Internship & Job Detector
+Dual Detection Platform: Automated AI Analysis + Corporate HR Verification Portal
 Team HackNova: Harsh Pandey, Shivam Yadav, Mahi Garg, Priyanshi Bansal
 """
 
 import os
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from datetime import datetime
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
 from werkzeug.utils import secure_filename
 
 from config import Config
 from database import (
     init_db, save_scan, get_scan, get_recent_scans,
-    get_analytics_summary, save_feedback
+    get_analytics_summary, save_feedback, update_hr_review,
+    get_hr_scans, get_hr_metrics, verify_hr_login, get_hr_user
 )
 from document_extractor import extract_text_from_pdf, extract_text_from_txt, clean_extracted_text
 from analysis_engine import JobShieldAnalyzer
@@ -23,7 +25,7 @@ app.config.from_object(Config)
 # Ensure upload directory exists
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
-# Initialize Database
+# Initialize Database & Run Migrations
 init_db()
 
 # Initialize NLP & Rule Engine Analyzer
@@ -37,6 +39,20 @@ def allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in Config.ALLOWED_EXTENSIONS
 
 
+@app.context_processor
+def inject_hr_context():
+    """Injects HR user and pending verification metrics into all template contexts."""
+    try:
+        metrics = get_hr_metrics()
+        pending_count = metrics.get("pending", 0)
+    except Exception:
+        pending_count = 0
+    return {
+        "current_hr_user": session.get("hr_user"),
+        "pending_hr_count": pending_count
+    }
+
+
 @app.route("/")
 def index():
     """Main Scanner Page with Paste Text, PDF Upload, and One-Click Sample Presets."""
@@ -46,11 +62,18 @@ def index():
 
 @app.route("/analyze", methods=["POST"])
 def analyze_offer():
-    """Receives submitted job text or uploaded PDF, runs analysis, and saves report."""
+    """
+    Stage 1: Receives submitted job text or uploaded PDF,
+    runs AI Rule+NLP analysis, stores raw text, and queues for Stage 2 HR Review.
+    """
     input_type = request.form.get("input_type", "text")
     doc_name = "Pasted Job Description"
     extracted_text = ""
     metadata = {}
+
+    candidate_name = request.form.get("candidate_name", "").strip() or "Candidate / Student"
+    candidate_email = request.form.get("candidate_email", "").strip()
+    request_hr = request.form.get("request_hr_verification", "yes")
 
     if input_type == "file":
         if "document_file" not in request.files:
@@ -78,8 +101,7 @@ def analyze_offer():
                 flash(f"Error reading document: {str(e)}", "danger")
                 return redirect(url_for("index"))
             finally:
-                # Clean up uploaded file immediately per privacy policy:
-                # "MVP privacy principle: process documents for analysis and avoid retaining personal data"
+                # Clean up uploaded file immediately per privacy policy
                 if os.path.exists(saved_path):
                     try:
                         os.remove(saved_path)
@@ -105,22 +127,27 @@ def analyze_offer():
             flash("The document content is too brief to analyze. Please provide a more complete job post or offer letter.", "warning")
         return redirect(url_for("index"))
 
-    # Perform analysis
+    # Stage 1: AI Heuristic & NLP Analysis
     analysis_result = analyzer.analyze(extracted_text, metadata)
 
-    # Save to SQLite database
+    # Save to SQLite database with raw text and queued for HR review
     scan_id = save_scan(
         document_name=doc_name,
         input_type=input_type,
-        analysis=analysis_result
+        analysis=analysis_result,
+        raw_text=extracted_text,
+        candidate_name=candidate_name,
+        candidate_email=candidate_email,
+        hr_status="PENDING" if request_hr == "yes" else "NOT_REQUESTED"
     )
 
+    flash("Stage 1 AI Analysis Complete! Offer is now queued for Stage 2 HR Verification.", "success")
     return redirect(url_for("view_report", scan_id=scan_id))
 
 
 @app.route("/report/<int:scan_id>")
 def view_report(scan_id: int):
-    """Renders the comprehensive risk assessment report for a scan."""
+    """Renders the comprehensive Dual-Detection report (Stage 1 AI + Stage 2 HR Review)."""
     scan = get_scan(scan_id)
     if not scan:
         flash("The requested assessment report was not found.", "warning")
@@ -128,6 +155,172 @@ def view_report(scan_id: int):
 
     return render_template("results.html", scan=scan, analysis=scan["analysis"])
 
+
+# ============================================================================
+# HR VERIFICATION PORTAL ROUTES (Stage 2 Human-in-the-Loop Detection)
+# ============================================================================
+
+@app.route("/hr")
+def hr_portal_index():
+    """HR Portal entry point - directs to dashboard if authenticated, else login."""
+    if session.get("hr_user"):
+        return redirect(url_for("hr_dashboard"))
+    return redirect(url_for("hr_login"))
+
+
+@app.route("/hr/login", methods=["GET", "POST"])
+def hr_login():
+    """HR Portal Login Page."""
+    if session.get("hr_user"):
+        return redirect(url_for("hr_dashboard"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
+
+        user = verify_hr_login(username, password)
+        if user:
+            session["hr_user"] = {
+                "id": user["id"],
+                "username": user["username"],
+                "full_name": user["full_name"],
+                "organization": user["organization"],
+                "role_title": user["role_title"]
+            }
+            flash(f"Welcome back, {user['full_name']}! You are signed into the HR Verification Portal.", "success")
+            return redirect(url_for("hr_dashboard"))
+        else:
+            flash("Invalid HR credentials. You can use Demo HR Sign-in below for instant access.", "danger")
+
+    return render_template("hr_login.html")
+
+
+@app.route("/hr/demo-login")
+def hr_demo_login():
+    """1-Click Instant Demo Login for Hackathon Evaluators & Judges."""
+    user = get_hr_user("hr_admin")
+    if not user:
+        init_db()
+        user = get_hr_user("hr_admin")
+
+    session["hr_user"] = {
+        "id": user["id"] if user else 1,
+        "username": user["username"] if user else "hr_admin",
+        "full_name": user["full_name"] if user else "Priya Mehta",
+        "organization": user["organization"] if user else "Corporate Talent & Placement Verification Cell",
+        "role_title": user["role_title"] if user else "Lead Talent Verification Officer"
+    }
+    flash("Signed in successfully via 1-Click HR Demo Account (Priya Mehta - Lead Verification Officer).", "info")
+    return redirect(url_for("hr_dashboard"))
+
+
+@app.route("/hr/logout")
+def hr_logout():
+    """Logs out of the HR portal."""
+    session.pop("hr_user", None)
+    flash("You have been signed out of the HR Verification Portal.", "info")
+    return redirect(url_for("index"))
+
+
+@app.route("/hr/dashboard")
+def hr_dashboard():
+    """HR Portal Main Dashboard displaying all submissions queued for dual detection."""
+    status_filter = request.args.get("status", "ALL")
+    scans = get_hr_scans(status_filter=status_filter, limit=100)
+    metrics = get_hr_metrics()
+    return render_template(
+        "hr_dashboard.html",
+        scans=scans,
+        metrics=metrics,
+        current_filter=status_filter
+    )
+
+
+@app.route("/hr/review/<int:scan_id>", methods=["GET", "POST"])
+def hr_review_offer(scan_id: int):
+    """
+    Stage 2 HR Verification Workspace:
+    Side-by-side inspection of Candidate's Offer Text + Stage 1 AI Findings + HR Determination Form.
+    """
+    scan = get_scan(scan_id)
+    if not scan:
+        flash("Offer letter submission not found.", "warning")
+        return redirect(url_for("hr_dashboard"))
+
+    if request.method == "POST":
+        hr_status = request.form.get("hr_status", "PENDING").strip()
+        hr_reviewer = request.form.get("hr_reviewer", "").strip() or "Corporate HR Reviewer"
+        hr_organization = request.form.get("hr_organization", "").strip() or "Corporate Verification Office"
+        hr_notes = request.form.get("hr_notes", "").strip()
+
+        update_hr_review(
+            scan_id=scan_id,
+            hr_status=hr_status,
+            hr_reviewer=hr_reviewer,
+            hr_organization=hr_organization,
+            hr_notes=hr_notes
+        )
+
+        status_labels = {
+            "VERIFIED_GENUINE": "Verified Genuine (Official Offer)",
+            "FLAGGED_SCAM": "Confirmed Fraud / Scam",
+            "REQUIRES_INFO": "Marked Inconclusive / Further Info Required",
+            "PENDING": "Marked Pending Review"
+        }
+        flash(f"Stage 2 HR Verification recorded: {status_labels.get(hr_status, hr_status)}! The public candidate report is now updated.", "success")
+        return redirect(url_for("view_report", scan_id=scan_id))
+
+    hr_user = session.get("hr_user") or {
+        "full_name": "Priya Mehta",
+        "organization": "Corporate Talent & Placement Verification Cell",
+        "role_title": "Lead Talent Verification Officer"
+    }
+
+    return render_template("hr_review.html", scan=scan, analysis=scan["analysis"], hr_user=hr_user)
+
+
+@app.route("/hr/quick-action/<int:scan_id>/<action>", methods=["POST"])
+def hr_quick_action(scan_id: int, action: str):
+    """1-Click Quick Verification or Flagging from HR Dashboard table."""
+    hr_user = session.get("hr_user") or {
+        "full_name": "Priya Mehta",
+        "organization": "Corporate Talent & Placement Verification Cell"
+    }
+
+    if action == "verify":
+        update_hr_review(
+            scan_id=scan_id,
+            hr_status="VERIFIED_GENUINE",
+            hr_reviewer=hr_user["full_name"],
+            hr_organization=hr_user["organization"],
+            hr_notes="Fast-tracked approval: Stated employer credentials, hiring practices, and compensation parameters cross-verified against corporate database."
+        )
+        flash(f"Offer #{scan_id} marked as VERIFIED GENUINE by HR.", "success")
+    elif action == "flag_scam":
+        update_hr_review(
+            scan_id=scan_id,
+            hr_status="FLAGGED_SCAM",
+            hr_reviewer=hr_user["full_name"],
+            hr_organization=hr_user["organization"],
+            hr_notes="Fast-tracked rejection: Unauthorized recruitment impersonator. Upfront financial demand or informal channels violate corporate recruitment policy."
+        )
+        flash(f"Offer #{scan_id} marked as CONFIRMED SCAM by HR.", "danger")
+    elif action == "reset":
+        update_hr_review(
+            scan_id=scan_id,
+            hr_status="PENDING",
+            hr_reviewer="",
+            hr_organization="",
+            hr_notes=""
+        )
+        flash(f"Offer #{scan_id} reset to PENDING HR Review.", "info")
+
+    return redirect(url_for("hr_dashboard"))
+
+
+# ============================================================================
+# STANDARD PUBLIC ROUTES
+# ============================================================================
 
 @app.route("/history")
 def history():

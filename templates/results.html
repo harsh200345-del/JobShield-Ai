@@ -25,6 +25,132 @@
         </div>
     </div>
 
+    <!-- Dual-Detection Pipeline Status Banner (AI Layer + HR Layer) -->
+    <div class="custom-card mb-4 shadow-sm border-0 overflow-hidden">
+        <div class="bg-dark text-white p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-shield-shaded text-info fs-4"></i>
+                <div>
+                    <h6 class="mb-0 fw-bold">Dual-Detection Recruitment Verification Pipeline</h6>
+                    <small class="text-white-50">First Layer: AI Automated Analysis • Second Layer: Corporate HR & Placement Verification</small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('hr_review_offer', scan_id=scan.id) }}" class="btn btn-sm btn-outline-info rounded-pill px-3">
+                    <i class="bi bi-pencil-square me-1"></i> Open HR Verification Workspace
+                </a>
+            </div>
+        </div>
+
+        <div class="p-4 bg-light border-bottom">
+            <div class="row g-3 align-items-center">
+                <!-- Stage 1 Status: AI Analysis -->
+                <div class="col-md-6 border-md-end">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-5 flex-shrink-0" style="width: 48px; height: 48px;">
+                            <i class="bi bi-cpu-fill"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary text-uppercase">Stage 1: AI Heuristics</span>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Completed</span>
+                            </div>
+                            <h6 class="fw-bold mt-1 mb-1 text-dark">
+                                AI Risk Score: {{ scan.risk_score }}/100 
+                                <span class="{% if scan.risk_level == 'HIGH' %}text-danger{% elif scan.risk_level == 'MEDIUM' %}text-warning{% else %}text-success{% endif %}">
+                                    ({{ scan.risk_level }} RISK)
+                                </span>
+                            </h6>
+                            <p class="small text-muted mb-0">Analyzed by NLP heuristic engine across 5 safety vectors.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage 2 Status: Corporate HR Verification -->
+                <div class="col-md-6 ps-md-4">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="rounded-circle {% if scan.hr_status == 'VERIFIED_GENUINE' %}bg-success{% elif scan.hr_status == 'FLAGGED_SCAM' %}bg-danger{% elif scan.hr_status == 'REQUIRES_INFO' %}bg-info{% else %}bg-warning text-dark{% endif %} text-white d-flex align-items-center justify-content-center fw-bold fs-5 flex-shrink-0" style="width: 48px; height: 48px;">
+                            {% if scan.hr_status == 'VERIFIED_GENUINE' %}
+                            <i class="bi bi-patch-check-fill"></i>
+                            {% elif scan.hr_status == 'FLAGGED_SCAM' %}
+                            <i class="bi bi-shield-slash-fill"></i>
+                            {% elif scan.hr_status == 'REQUIRES_INFO' %}
+                            <i class="bi bi-question-circle-fill"></i>
+                            {% else %}
+                            <i class="bi bi-person-badge-fill"></i>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-secondary text-uppercase">Stage 2: HR Audit</span>
+                                {% if scan.hr_status == 'VERIFIED_GENUINE' %}
+                                <span class="badge bg-success">Verified Genuine by HR</span>
+                                {% elif scan.hr_status == 'FLAGGED_SCAM' %}
+                                <span class="badge bg-danger">Confirmed Scam by HR</span>
+                                {% elif scan.hr_status == 'REQUIRES_INFO' %}
+                                <span class="badge bg-info text-dark">Info Needed</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">Pending HR Review</span>
+                                {% endif %}
+                            </div>
+
+                            {% if scan.hr_status == 'VERIFIED_GENUINE' %}
+                            <h6 class="fw-bold mt-1 mb-1 text-success">
+                                <i class="bi bi-check-circle-fill me-1"></i> Corporate Seal: Authentic Offer Letter
+                            </h6>
+                            <p class="small text-secondary mb-1">
+                                Certified by <strong>{{ scan.hr_reviewer }}</strong> ({{ scan.hr_organization }}) on {{ scan.hr_verified_at }}.
+                            </p>
+                            {% if scan.hr_notes %}
+                            <div class="small p-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25 text-success-emphasis">
+                                <strong>HR Note:</strong> {{ scan.hr_notes }}
+                            </div>
+                            {% endif %}
+
+                            {% elif scan.hr_status == 'FLAGGED_SCAM' %}
+                            <h6 class="fw-bold mt-1 mb-1 text-danger">
+                                <i class="bi bi-slash-circle-fill me-1"></i> Corporate Alert: Confirmed Unauthorized Scam
+                            </h6>
+                            <p class="small text-secondary mb-1">
+                                Flagged by <strong>{{ scan.hr_reviewer }}</strong> ({{ scan.hr_organization }}) on {{ scan.hr_verified_at }}.
+                            </p>
+                            {% if scan.hr_notes %}
+                            <div class="small p-2 rounded bg-danger bg-opacity-10 border border-danger border-opacity-25 text-danger-emphasis">
+                                <strong>HR Fraud Advisory:</strong> {{ scan.hr_notes }}
+                            </div>
+                            {% endif %}
+
+                            {% elif scan.hr_status == 'REQUIRES_INFO' %}
+                            <h6 class="fw-bold mt-1 mb-1 text-info-emphasis">
+                                <i class="bi bi-exclamation-circle-fill me-1"></i> Verification Pending Supporting Data
+                            </h6>
+                            <p class="small text-secondary mb-1">
+                                Reviewed by <strong>{{ scan.hr_reviewer }}</strong> on {{ scan.hr_verified_at }}.
+                            </p>
+                            {% if scan.hr_notes %}
+                            <div class="small p-2 rounded bg-info bg-opacity-10 border border-info border-opacity-25 text-info-emphasis">
+                                <strong>HR Advice:</strong> {{ scan.hr_notes }}
+                            </div>
+                            {% endif %}
+
+                            {% else %}
+                            <h6 class="fw-bold mt-1 mb-1 text-warning-emphasis">
+                                <i class="bi bi-hourglass-split me-1"></i> Queued for Corporate HR Review
+                            </h6>
+                            <p class="small text-muted mb-2">
+                                This offer has been automatically queued in the HR Verification Portal for human authentication.
+                            </p>
+                            <a href="{{ url_for('hr_review_offer', scan_id=scan.id) }}" class="btn btn-outline-warning btn-sm fw-bold">
+                                <i class="bi bi-patch-check me-1"></i> Act as HR & Submit Verification Verdict
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Main Risk Overview Card -->
     <div class="custom-card mb-4 border-top border-4 {% if scan.risk_level == 'HIGH' %}border-danger{% elif scan.risk_level == 'MEDIUM' %}border-warning{% else %}border-success{% endif %} shadow">
         <div class="card-body p-4 p-md-5">

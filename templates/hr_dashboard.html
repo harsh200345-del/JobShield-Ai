@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}HR & Placement Verification Portal | JobShield AI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <!-- Top HR Profile Bar -->
+    <div class="custom-card p-4 mb-4 shadow-sm border-start border-4 border-primary">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px;">
+                    <i class="bi bi-person-badge-fill fs-3"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h4 class="fw-bold mb-0 text-dark">HR & Placement Verification Portal</h4>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Stage 2 Active</span>
+                    </div>
+                    <div class="small text-muted">
+                        Authenticated Verifier: <strong class="text-dark">{{ current_hr_user.full_name if current_hr_user else "Priya Mehta" }}</strong>
+                        <span class="mx-1">•</span> {{ current_hr_user.role_title if current_hr_user else "Lead Talent Verifier" }}
+                        <span class="mx-1">•</span> <span class="text-primary">{{ current_hr_user.organization if current_hr_user else "Corporate Talent & Placement Verification Cell" }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+                    <i class="bi bi-search me-1"></i> Student Scanner
+                </a>
+                <a href="{{ url_for('hr_logout') }}" class="btn btn-outline-danger btn-sm rounded-pill">
+                    <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dual Detection Concept Banner -->
+    <div class="alert alert-info border-info border-opacity-25 d-flex align-items-center justify-content-between p-3 rounded-3 mb-4 shadow-sm">
+        <div class="d-flex align-items-center gap-3">
+            <i class="bi bi-layers-half text-info fs-3"></i>
+            <div>
+                <strong class="d-block text-dark">Dual-Layer Detection Pipeline in Operation:</strong>
+                <span class="small text-secondary">
+                    Every candidate submission is first processed through <strong>Stage 1 (Automated AI Rules + NLP Heuristics)</strong> to flag red flags and risk levels. 
+                    Corporate HR & Placement Officers then execute <strong>Stage 2 (Human Verification Audit)</strong> to certify genuine offers or confirm unauthorized scams.
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI Metric Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-secondary">
+                <div class="text-muted small text-uppercase fw-bold mb-1">Total Offers</div>
+                <div class="fs-2 fw-bold text-dark">{{ metrics.total }}</div>
+                <div class="small text-muted">Submitted to platform</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-warning bg-warning bg-opacity-10">
+                <div class="text-warning-emphasis small text-uppercase fw-bold mb-1">
+                    <i class="bi bi-hourglass-split me-1"></i> Pending HR Review
+                </div>
+                <div class="fs-2 fw-bold text-warning-emphasis">{{ metrics.pending }}</div>
+                <div class="small text-muted">Awaiting your verdict</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-success bg-success bg-opacity-10">
+                <div class="text-success small text-uppercase fw-bold mb-1">
+                    <i class="bi bi-check-circle-fill me-1"></i> Verified Genuine
+                </div>
+                <div class="fs-2 fw-bold text-success">{{ metrics.verified_genuine }}</div>
+                <div class="small text-muted">Certified authentic</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-danger bg-danger bg-opacity-10">
+                <div class="text-danger small text-uppercase fw-bold mb-1">
+                    <i class="bi bi-slash-circle-fill me-1"></i> Confirmed Scams
+                </div>
+                <div class="fs-2 fw-bold text-danger">{{ metrics.flagged_scam }}</div>
+                <div class="small text-muted">Fraudulent attempts</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-info">
+                <div class="text-info small text-uppercase fw-bold mb-1">
+                    <i class="bi bi-question-circle me-1"></i> Needs Info
+                </div>
+                <div class="fs-2 fw-bold text-info">{{ metrics.requires_info }}</div>
+                <div class="small text-muted">Under investigation</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Tabs & Submissions Table -->
+    <div class="custom-card shadow-sm">
+        <div class="card-header-clean d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 bg-light">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-inbox-fill text-primary fs-5"></i>
+                <h5 class="mb-0 fw-bold text-dark">Offer Letter Submissions Queue</h5>
+            </div>
+            
+            <!-- Filter Pills -->
+            <ul class="nav nav-pills gap-1">
+                <li class="nav-item">
+                    <a class="nav-link py-1 px-3 small rounded-pill {% if current_filter == 'ALL' or not current_filter %}active{% else %}bg-white border{% endif %}" href="{{ url_for('hr_dashboard', status='ALL') }}">
+                        All ({{ metrics.total }})
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link py-1 px-3 small rounded-pill {% if current_filter == 'PENDING' %}active bg-warning text-dark{% else %}bg-white border{% endif %}" href="{{ url_for('hr_dashboard', status='PENDING') }}">
+                        <i class="bi bi-clock me-1"></i> Pending Review ({{ metrics.pending }})
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link py-1 px-3 small rounded-pill {% if current_filter == 'VERIFIED_GENUINE' %}active bg-success text-white{% else %}bg-white border{% endif %}" href="{{ url_for('hr_dashboard', status='VERIFIED_GENUINE') }}">
+                        <i class="bi bi-check-circle me-1"></i> Verified Genuine ({{ metrics.verified_genuine }})
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link py-1 px-3 small rounded-pill {% if current_filter == 'FLAGGED_SCAM' %}active bg-danger text-white{% else %}bg-white border{% endif %}" href="{{ url_for('hr_dashboard', status='FLAGGED_SCAM') }}">
+                        <i class="bi bi-slash-circle me-1"></i> Flagged Scam ({{ metrics.flagged_scam }})
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light text-uppercase small text-muted">
+                        <tr>
+                            <th class="ps-4">ID & Date</th>
+                            <th>Candidate Details</th>
+                            <th>Stated Employer & Role</th>
+                            <th>Stage 1: AI Risk</th>
+                            <th>Stage 2: HR Status</th>
+                            <th>HR Reviewer</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in scans %}
+                        <tr>
+                            <td class="ps-4">
+                                <span class="fw-bold text-dark">#JSA-{{ s.id }}</span>
+                                <div class="small text-muted">{{ s.timestamp }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">{{ s.candidate_name or "Anonymous Candidate" }}</div>
+                                <div class="small text-muted">
+                                    {% if s.candidate_email %}
+                                    <i class="bi bi-envelope me-1"></i>{{ s.candidate_email }}
+                                    {% else %}
+                                    <span class="text-muted fst-italic">No email provided</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark text-truncate" style="max-width: 220px;" title="{{ s.company }}">
+                                    {{ s.company or "Unspecified" }}
+                                </div>
+                                <div class="small text-secondary text-truncate" style="max-width: 220px;">
+                                    {{ s.role or "Position Not Extracted" }}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="risk-badge py-1 px-2 {% if s.risk_level == 'HIGH' %}badge-high{% elif s.risk_level == 'MEDIUM' %}badge-medium{% else %}badge-low{% endif %}">
+                                    <i class="bi {% if s.risk_level == 'HIGH' %}bi-shield-x{% elif s.risk_level == 'MEDIUM' %}bi-shield-exclamation{% else %}bi-shield-check{% endif %} me-1"></i>
+                                    {{ s.risk_score }}/100 • {{ s.risk_level }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if s.hr_status == 'VERIFIED_GENUINE' %}
+                                <span class="badge bg-success py-2 px-2 rounded-pill">
+                                    <i class="bi bi-patch-check-fill me-1"></i> Verified Genuine
+                                </span>
+                                {% elif s.hr_status == 'FLAGGED_SCAM' %}
+                                <span class="badge bg-danger py-2 px-2 rounded-pill">
+                                    <i class="bi bi-shield-slash-fill me-1"></i> Confirmed Scam
+                                </span>
+                                {% elif s.hr_status == 'REQUIRES_INFO' %}
+                                <span class="badge bg-info text-dark py-2 px-2 rounded-pill">
+                                    <i class="bi bi-question-circle-fill me-1"></i> Info Needed
+                                </span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark py-2 px-2 rounded-pill border border-warning">
+                                    <i class="bi bi-hourglass-split me-1"></i> Pending HR Review
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.hr_reviewer %}
+                                <div class="small fw-semibold text-dark">{{ s.hr_reviewer }}</div>
+                                <div class="small text-muted">{{ s.hr_verified_at }}</div>
+                                {% else %}
+                                <span class="small text-muted fst-italic">Unassigned</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex gap-2">
+                                    <a href="{{ url_for('hr_review_offer', scan_id=s.id) }}" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+                                        <i class="bi bi-pencil-square me-1"></i> Review
+                                    </a>
+
+                                    <!-- Quick 1-Click Dropdown -->
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-secondary btn-sm rounded-circle" type="button" data-bs-toggle="dropdown">
+                                            <i class="bi bi-three-dots-vertical"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                            <li>
+                                                <a class="dropdown-item small" href="{{ url_for('view_report', scan_id=s.id) }}" target="_blank">
+                                                    <i class="bi bi-eye me-2 text-primary"></i> View Public Report
+                                                </a>
+                                            </li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <form action="{{ url_for('hr_quick_action', scan_id=s.id, action='verify') }}" method="POST">
+                                                    <button type="submit" class="dropdown-item small text-success">
+                                                        <i class="bi bi-check-circle-fill me-2"></i> Fast-Track: Verify Genuine
+                                                    </button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <form action="{{ url_for('hr_quick_action', scan_id=s.id, action='flag_scam') }}" method="POST">
+                                                    <button type="submit" class="dropdown-item small text-danger">
+                                                        <i class="bi bi-slash-circle-fill me-2"></i> Fast-Track: Flag as Scam
+                                                    </button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <form action="{{ url_for('hr_quick_action', scan_id=s.id, action='reset') }}" method="POST">
+                                                    <button type="submit" class="dropdown-item small text-muted">
+                                                        <i class="bi bi-arrow-counterclockwise me-2"></i> Reset to Pending
+                                                    </button>
+                                                </form>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                No offer letters matching current filter.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

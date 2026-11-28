@@ -11,7 +11,6 @@
                         <i class="bi bi-shield-exclamation me-1"></i> AI-Powered Recruitment Safety
                     </span>
                     <span class="badge bg-light text-dark px-3 py-2 rounded-pill">
-                        Hackathon Project Pitch
                     </span>
                 </div>
                 <h1 class="hero-title mb-3">
@@ -94,8 +93,8 @@
                 <div class="step-card">
                     <div class="step-num">02</div>
                     <div class="step-info">
-                        <h6>EXTRACT</h6>
-                        <small>Role, company, pay, fees</small>
+                        <h6>AI DETECTION</h6>
+                        <small>Stage 1: NLP red-flag analysis</small>
                     </div>
                 </div>
             </div>
@@ -103,8 +102,8 @@
                 <div class="step-card">
                     <div class="step-num">03</div>
                     <div class="step-info">
-                        <h6>ANALYZE</h6>
-                        <small>Rules + NLP indicators</small>
+                        <h6>HR PORTAL</h6>
+                        <small>Stage 2: Corporate HR audit</small>
                     </div>
                 </div>
             </div>
@@ -112,8 +111,8 @@
                 <div class="step-card">
                     <div class="step-num">04</div>
                     <div class="step-info">
-                        <h6>EXPLAIN</h6>
-                        <small>Risk level & next steps</small>
+                        <h6>VERIFIED REPORT</h6>
+                        <small>Dual-certified safety verdict</small>
                     </div>
                 </div>
             </div>
@@ -155,6 +154,21 @@
                             <form action="{{ url_for('analyze_offer') }}" method="POST" id="text-form">
                                 <input type="hidden" name="input_type" value="text">
 
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label for="candidate_name" class="form-label small fw-bold text-secondary">
+                                            Your Name (Optional)
+                                        </label>
+                                        <input type="text" class="form-control" id="candidate_name" name="candidate_name" placeholder="e.g. Harsh Pandey">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="candidate_email" class="form-label small fw-bold text-secondary">
+                                            Your Email (Optional)
+                                        </label>
+                                        <input type="email" class="form-control" id="candidate_email" name="candidate_email" placeholder="e.g. harsh@example.com">
+                                    </div>
+                                </div>
+
                                 <div class="mb-3">
                                     <label for="job_title_input" class="form-label small fw-bold text-secondary">
                                         Opportunity Label / Reference (Optional)
@@ -166,7 +180,7 @@
                                     <label for="job_text" class="form-label small fw-bold text-secondary">
                                         Paste Job Posting, Offer Email or WhatsApp Notification <span class="text-danger">*</span>
                                     </label>
-                                    <textarea class="form-control font-monospace" id="job_text" name="job_text" rows="10" placeholder="Paste the complete text of the offer letter, internship description, email body, or messaging transcript here...
+                                    <textarea class="form-control font-monospace" id="job_text" name="job_text" rows="8" placeholder="Paste the complete text of the offer letter, internship description, email body, or messaging transcript here...
 e.g.
 Company: Apex Global Technologies
 Role: Data Entry Intern
@@ -174,6 +188,19 @@ Stipend: ₹35,000/month
 Note: Selected candidates must transfer ₹1,850 refundable security deposit via UPI..."></textarea>
                                     <div class="form-text small">
                                         <i class="bi bi-shield-check text-success me-1"></i> Data privacy notice: Input text is evaluated immediately in-memory and not shared with third parties.
+                                    </div>
+                                </div>
+
+                                <!-- Dual Detection Toggle -->
+                                <div class="p-3 mb-3 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" name="request_hr_verification" value="yes" id="request_hr_text" checked>
+                                        <label class="form-check-label fw-bold text-dark small" for="request_hr_text">
+                                            <i class="bi bi-shield-lock-fill text-primary me-1"></i> Enable Dual-Detection Workflow
+                                        </label>
+                                    </div>
+                                    <div class="small text-secondary ms-4 ps-1 mt-1">
+                                        1st: Instant AI Red-Flag & Risk Analysis ➔ 2nd: Automatic queueing in Corporate HR Verification Portal for human verification.
                                     </div>
                                 </div>
 
@@ -190,6 +217,21 @@ Note: Selected candidates must transfer ₹1,850 refundable security deposit via
                             <form action="{{ url_for('analyze_offer') }}" method="POST" enctype="multipart/form-data" id="file-form">
                                 <input type="hidden" name="input_type" value="file">
 
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label for="candidate_name_file" class="form-label small fw-bold text-secondary">
+                                            Your Name (Optional)
+                                        </label>
+                                        <input type="text" class="form-control" id="candidate_name_file" name="candidate_name" placeholder="e.g. Harsh Pandey">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="candidate_email_file" class="form-label small fw-bold text-secondary">
+                                            Your Email (Optional)
+                                        </label>
+                                        <input type="email" class="form-control" id="candidate_email_file" name="candidate_email" placeholder="e.g. harsh@example.com">
+                                    </div>
+                                </div>
+
                                 <div class="dropzone-container mb-3" id="file-dropzone">
                                     <input type="file" id="document_file" name="document_file" accept=".pdf,.txt" class="d-none">
                                     <div class="dropzone-icon">
@@ -204,6 +246,19 @@ Note: Selected candidates must transfer ₹1,850 refundable security deposit via
                                 <div class="alert alert-info py-2 small d-flex align-items-center">
                                     <i class="bi bi-cpu-fill fs-5 me-2 text-info"></i>
                                     <div>Extracted via high-performance <strong>PyMuPDF (fitz)</strong> with OCR/PyPDF fallback for complete structural text parsing.</div>
+                                </div>
+
+                                <!-- Dual Detection Toggle -->
+                                <div class="p-3 mb-3 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" name="request_hr_verification" value="yes" id="request_hr_file" checked>
+                                        <label class="form-check-label fw-bold text-dark small" for="request_hr_file">
+                                            <i class="bi bi-shield-lock-fill text-primary me-1"></i> Enable Dual-Detection Workflow
+                                        </label>
+                                    </div>
+                                    <div class="small text-secondary ms-4 ps-1 mt-1">
+                                        1st: Instant AI Red-Flag & Risk Analysis ➔ 2nd: Automatic queueing in Corporate HR Verification Portal for human verification.
+                                    </div>
                                 </div>
 
                                 <div class="d-grid mt-4">

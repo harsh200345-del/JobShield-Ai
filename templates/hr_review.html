@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}HR Review: #JSA-{{ scan.id }} | JobShield AI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <!-- Top Action Breadcrumb -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('hr_dashboard') }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+                <i class="bi bi-arrow-left me-1"></i> Back to HR Dashboard
+            </a>
+            <span class="text-muted small">Dual Detection Review Workspace: <strong>#JSA-{{ scan.id }}</strong></span>
+        </div>
+        <div>
+            <a href="{{ url_for('view_report', scan_id=scan.id) }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill">
+                <i class="bi bi-box-arrow-up-right me-1"></i> View Public Student Report
+            </a>
+        </div>
+    </div>
+
+    <!-- Dual Detection Stepper Header -->
+    <div class="custom-card p-3 mb-4 shadow-sm bg-dark text-white border-0">
+        <div class="row align-items-center g-3 text-center text-md-start">
+            <div class="col-md-5">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 44px; height: 44px;">
+                        1
+                    </div>
+                    <div>
+                        <div class="small text-white-50 text-uppercase fw-bold">Stage 1: AI Heuristic Scan</div>
+                        <div class="fw-bold">
+                            <span class="risk-badge py-0 px-2 {% if scan.risk_level == 'HIGH' %}badge-high{% elif scan.risk_level == 'MEDIUM' %}badge-medium{% else %}badge-low{% endif %}">
+                                {{ scan.risk_score }}/100 • {{ scan.risk_level }} RISK
+                            </span>
+                            <span class="ms-1 small text-white-50">({{ scan.critical_count }} Critical / {{ scan.warning_count }} Warnings)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-2 text-center text-muted fs-4 d-none d-md-block">
+                <i class="bi bi-arrow-right"></i>
+            </div>
+
+            <div class="col-md-5">
+                <div class="d-flex align-items-center gap-3 justify-content-md-end">
+                    <div class="text-md-end">
+                        <div class="small text-white-50 text-uppercase fw-bold">Stage 2: Official HR Audit</div>
+                        <div class="fw-bold">
+                            {% if scan.hr_status == 'VERIFIED_GENUINE' %}
+                            <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i> Verified Genuine by HR</span>
+                            {% elif scan.hr_status == 'FLAGGED_SCAM' %}
+                            <span class="badge bg-danger"><i class="bi bi-shield-slash-fill me-1"></i> Confirmed Scam by HR</span>
+                            {% elif scan.hr_status == 'REQUIRES_INFO' %}
+                            <span class="badge bg-info text-dark"><i class="bi bi-question-circle-fill me-1"></i> Info Needed</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i> Awaiting Your Review</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="{% if scan.hr_status == 'VERIFIED_GENUINE' %}bg-success{% elif scan.hr_status == 'FLAGGED_SCAM' %}bg-danger{% else %}bg-warning text-dark{% endif %} text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 44px; height: 44px;">
+                        2
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Left Column: The Candidate's Submitted Offer Letter Text & Extracted Details -->
+        <div class="col-lg-6">
+            <div class="custom-card shadow-sm h-100">
+                <div class="card-header-clean d-flex justify-content-between align-items-center p-3 bg-light">
+                    <h5 class="mb-0 fw-bold text-dark">
+                        <i class="bi bi-file-text-fill text-primary me-2"></i> Candidate Submission
+                    </h5>
+                    <span class="badge bg-secondary">{{ scan.input_type|upper }}</span>
+                </div>
+
+                <div class="card-body p-4">
+                    <!-- Candidate & Document Meta -->
+                    <div class="row g-2 mb-3 p-3 rounded-3 bg-light border border-secondary border-opacity-10 small">
+                        <div class="col-6">
+                            <span class="text-muted d-block">Candidate:</span>
+                            <strong class="text-dark">{{ scan.candidate_name or "Candidate / Student" }}</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Email:</span>
+                            <span class="text-dark">{{ scan.candidate_email or "Not provided" }}</span>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Target Title:</span>
+                            <span class="text-dark fw-semibold">{{ scan.document_name }}</span>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Submission Time:</span>
+                            <span class="text-dark">{{ scan.timestamp }}</span>
+                        </div>
+                    </div>
+
+                    <!-- AI Extracted Entity Pills -->
+                    <div class="mb-3">
+                        <label class="small text-muted fw-bold text-uppercase mb-2 d-block">Extracted Entity Summary:</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle p-2">
+                                <i class="bi bi-building me-1"></i> Company: <strong>{{ analysis.extracted_data.company }}</strong>
+                            </span>
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle p-2">
+                                <i class="bi bi-person-workspace me-1"></i> Role: <strong>{{ analysis.extracted_data.role }}</strong>
+                            </span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle p-2">
+                                <i class="bi bi-currency-rupee me-1"></i> Stipend: <strong>{{ analysis.extracted_data.stipend }}</strong>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- The Raw Offer Letter Content -->
+                    <div class="mb-0">
+                        <label class="small text-muted fw-bold text-uppercase mb-2 d-block">Full Offer Letter / Document Text:</label>
+                        <div class="p-3 bg-dark text-light rounded-3 font-monospace small" style="max-height: 480px; overflow-y: auto; white-space: pre-wrap; line-height: 1.5;">{{ scan.raw_text or "No raw text recorded for this legacy scan. Please refer to extracted entities." }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Stage 1 AI Findings + Stage 2 HR Determination Form -->
+        <div class="col-lg-6">
+            
+            <!-- Stage 1 AI Warning Signals Card -->
+            <div class="custom-card shadow-sm mb-4">
+                <div class="card-header-clean d-flex justify-content-between align-items-center p-3 bg-light">
+                    <h6 class="mb-0 fw-bold text-dark">
+                        <i class="bi bi-cpu-fill text-primary me-2"></i> Stage 1: AI Flags & Analysis
+                    </h6>
+                    <span class="badge {% if scan.risk_level == 'HIGH' %}bg-danger{% elif scan.risk_level == 'MEDIUM' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                        Score: {{ scan.risk_score }}/100
+                    </span>
+                </div>
+                <div class="card-body p-3">
+                    <p class="small text-secondary mb-3">{{ analysis.summary }}</p>
+
+                    <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto;">
+                        {% for f in analysis.flags %}
+                        <div class="p-2 rounded border-start border-3 {% if f.severity == 'critical' %}border-danger bg-danger bg-opacity-10{% elif f.severity == 'warning' %}border-warning bg-warning bg-opacity-10{% else %}border-primary bg-light{% endif %} small">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <strong class="text-dark">{{ f.title }}</strong>
+                                <span class="badge {% if f.severity == 'critical' %}bg-danger{% elif f.severity == 'warning' %}bg-warning text-dark{% else %}bg-primary{% endif %} text-uppercase" style="font-size: 0.65rem;">
+                                    {{ f.severity }}
+                                </span>
+                            </div>
+                            {% if f.evidence %}
+                            <div class="text-muted fst-italic mt-1" style="font-size: 0.75rem;">
+                                "{{ f.evidence }}"
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% else %}
+                        <div class="text-success small"><i class="bi bi-check-circle me-1"></i> Clean text — no high-risk flags detected by AI engine.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stage 2 HR Determination Form -->
+            <div class="custom-card shadow-sm border-top border-4 border-primary">
+                <div class="card-header-clean p-3 bg-light">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-patch-check-fill text-primary fs-5"></i>
+                        <h5 class="mb-0 fw-bold text-dark">Stage 2: Official HR Determination</h5>
+                    </div>
+                    <small class="text-muted">Record your official corporate/placement verification decision</small>
+                </div>
+
+                <div class="card-body p-4">
+                    <form action="{{ url_for('hr_review_offer', scan_id=scan.id) }}" method="POST">
+                        
+                        <!-- Status Selection -->
+                        <div class="mb-4">
+                            <label class="form-label small fw-bold text-secondary text-uppercase d-block mb-2">
+                                Official Verification Verdict <span class="text-danger">*</span>
+                            </label>
+                            
+                            <div class="d-flex flex-column gap-2">
+                                <div class="form-check p-3 rounded-3 border {% if scan.hr_status == 'VERIFIED_GENUINE' %}border-success bg-success bg-opacity-10{% else %}border-secondary border-opacity-25{% endif %}">
+                                    <input class="form-check-input ms-0 me-2" type="radio" name="hr_status" id="status_genuine" value="VERIFIED_GENUINE" {% if scan.hr_status == 'VERIFIED_GENUINE' %}checked{% endif %} required>
+                                    <label class="form-check-label fw-bold text-success cursor-pointer" for="status_genuine">
+                                        <i class="bi bi-patch-check-fill me-1"></i> Verified Genuine Offer
+                                    </label>
+                                    <div class="small text-muted ms-4">The company, recruiter, compensation terms, and hiring procedure are verified authentic.</div>
+                                </div>
+
+                                <div class="form-check p-3 rounded-3 border {% if scan.hr_status == 'FLAGGED_SCAM' %}border-danger bg-danger bg-opacity-10{% else %}border-secondary border-opacity-25{% endif %}">
+                                    <input class="form-check-input ms-0 me-2" type="radio" name="hr_status" id="status_scam" value="FLAGGED_SCAM" {% if scan.hr_status == 'FLAGGED_SCAM' %}checked{% endif %} required>
+                                    <label class="form-check-label fw-bold text-danger cursor-pointer" for="status_scam">
+                                        <i class="bi bi-shield-slash-fill me-1"></i> Confirmed Scam / Fraudulent Recruitment
+                                    </label>
+                                    <div class="small text-muted ms-4">Unauthorized impersonator, deceptive upfront financial demands, or fraudulent identity.</div>
+                                </div>
+
+                                <div class="form-check p-3 rounded-3 border {% if scan.hr_status == 'REQUIRES_INFO' %}border-info bg-info bg-opacity-10{% else %}border-secondary border-opacity-25{% endif %}">
+                                    <input class="form-check-input ms-0 me-2" type="radio" name="hr_status" id="status_info" value="REQUIRES_INFO" {% if scan.hr_status == 'REQUIRES_INFO' %}checked{% endif %} required>
+                                    <label class="form-check-label fw-bold text-info-emphasis cursor-pointer" for="status_info">
+                                        <i class="bi bi-question-circle-fill me-1"></i> Inconclusive / Further Verification Required
+                                    </label>
+                                    <div class="small text-muted ms-4">Employer exists but requires candidate to provide official corporate email or offer confirmation.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Reviewer Identity -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="hr_reviewer" class="form-label small fw-bold text-secondary">Reviewer Name & Title</label>
+                                <input type="text" class="form-control" id="hr_reviewer" name="hr_reviewer" value="{{ scan.hr_reviewer or hr_user.full_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="hr_organization" class="form-label small fw-bold text-secondary">Authorized Organization / Cell</label>
+                                <input type="text" class="form-control" id="hr_organization" name="hr_organization" value="{{ scan.hr_organization or hr_user.organization }}" required>
+                            </div>
+                        </div>
+
+                        <!-- HR Notes & Guidance -->
+                        <div class="mb-4">
+                            <label for="hr_notes" class="form-label small fw-bold text-secondary">
+                                Official HR Assessment & Advice for Candidate <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="hr_notes" name="hr_notes" rows="4" required placeholder="Write specific guidance for the candidate. e.g. Verified with corporate careers registry. No upfront fees are ever charged. Offer is cleared for onboarding.">{{ scan.hr_notes or "" }}</textarea>
+                            <div class="form-text small">This message will appear directly on the candidate's verified report.</div>
+                        </div>
+
+                        <!-- Submit Buttons -->
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm py-3">
+                                <i class="bi bi-patch-check-fill me-2"></i> Submit Stage 2 HR Determination
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+{% endblock %}

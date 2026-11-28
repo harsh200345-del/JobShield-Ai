@@ -64,6 +64,27 @@
                             <i class="bi bi-info-circle me-1"></i> About & Pitch
                         </a>
                     </li>
+                    <li class="nav-item ms-lg-2">
+                        <a class="nav-link {% if '/hr' in request.path %}active fw-semibold text-white{% endif %}" href="{{ url_for('hr_portal_index') }}">
+                            <i class="bi bi-person-badge-fill text-warning me-1"></i> HR Portal
+                            {% if pending_hr_count > 0 %}
+                            <span class="badge bg-warning text-dark rounded-pill ms-1" title="{{ pending_hr_count }} offers awaiting HR review">{{ pending_hr_count }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    {% if current_hr_user %}
+                    <li class="nav-item dropdown ms-lg-1">
+                        <a class="nav-link dropdown-toggle text-info small" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-check-fill me-1"></i> {{ current_hr_user.full_name }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            <li><h6 class="dropdown-header small text-muted">{{ current_hr_user.role_title }}</h6></li>
+                            <li><a class="dropdown-item small" href="{{ url_for('hr_dashboard') }}"><i class="bi bi-speedometer2 me-2"></i> HR Dashboard</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item small text-danger" href="{{ url_for('hr_logout') }}"><i class="bi bi-box-arrow-right me-2"></i> Sign Out</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
                     <li class="nav-item ms-lg-3">
                         <a class="btn btn-sm btn-outline-info rounded-pill px-3" href="{{ url_for('index') }}#samples">
                             <i class="bi bi-lightning-charge me-1"></i> Try Demo Samples

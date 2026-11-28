@@ -1,6 +1,7 @@
 """
 JobShield AI - SQLite Database Layer
-Stores assessment history, risk reports, campus analytics, and student feedback.
+Stores assessment history, risk reports, campus analytics, student feedback,
+and the Dual-Stage HR Verification Portal data.
 """
 
 import sqlite3
@@ -21,10 +22,11 @@ def get_db_connection():
 
 
 def init_db():
-    """Initializes SQLite tables if they do not exist."""
+    """Initializes SQLite tables and migrates schema if needed."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
+    # 1. Base Scans Table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS scans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,10 +43,39 @@ def init_db():
             analysis_json TEXT NOT NULL,
             summary TEXT,
             feedback_rating INTEGER DEFAULT 0,
-            feedback_comments TEXT
+            feedback_comments TEXT,
+            raw_text TEXT,
+            candidate_name TEXT DEFAULT 'Anonymous Candidate',
+            candidate_email TEXT,
+            hr_status TEXT DEFAULT 'PENDING',
+            hr_reviewer TEXT,
+            hr_organization TEXT,
+            hr_notes TEXT,
+            hr_verified_at TEXT
         )
     """)
 
+    # Column migration check for existing databases
+    cursor.execute("PRAGMA table_info(scans)")
+    existing_columns = [row[1] for row in cursor.fetchall()]
+    new_cols = [
+        ("raw_text", "TEXT"),
+        ("candidate_name", "TEXT DEFAULT 'Anonymous Candidate'"),
+        ("candidate_email", "TEXT"),
+        ("hr_status", "TEXT DEFAULT 'PENDING'"),
+        ("hr_reviewer", "TEXT"),
+        ("hr_organization", "TEXT"),
+        ("hr_notes", "TEXT"),
+        ("hr_verified_at", "TEXT")
+    ]
+    for col_name, col_type in new_cols:
+        if col_name not in existing_columns:
+            try:
+                cursor.execute(f"ALTER TABLE scans ADD COLUMN {col_name} {col_type}")
+            except Exception:
+                pass
+
+    # 2. Campus Alerts Table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS campus_alerts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,12 +87,48 @@ def init_db():
         )
     """)
 
+    # 3. HR Verification Team Users Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS hr_users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password TEXT NOT NULL,
+            full_name TEXT NOT NULL,
+            organization TEXT NOT NULL,
+            role_title TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+
+    # Seed default HR Verification Officer if none exists
+    cursor.execute("SELECT COUNT(*) FROM hr_users")
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("""
+            INSERT INTO hr_users (username, password, full_name, organization, role_title, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            "hr_admin",
+            "admin123",
+            "Priya Mehta",
+            "Corporate Placement & Talent Verification Cell",
+            "Lead Talent Verification Officer",
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ))
+
     conn.commit()
     conn.close()
 
 
-def save_scan(document_name: str, input_type: str, analysis: Dict[str, Any]) -> int:
-    """Inserts a new scan report into the database and returns its row ID."""
+def save_scan(
+    document_name: str,
+    input_type: str,
+    analysis: Dict[str, Any],
+    raw_text: str = "",
+    candidate_name: str = "",
+    candidate_email: str = "",
+    hr_status: str = "PENDING"
+) -> int:
+    """Inserts a new scan report into the database and queues it for HR review."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -69,12 +136,15 @@ def save_scan(document_name: str, input_type: str, analysis: Dict[str, Any]) -> 
     ext = analysis.get("extracted_data", {})
     counts = analysis.get("flags_count", {})
 
+    c_name = candidate_name.strip() if candidate_name else "Candidate / Student"
+    c_email = candidate_email.strip() if candidate_email else ""
+
     cursor.execute("""
         INSERT INTO scans (
             timestamp, document_name, input_type, company, role, stipend,
             risk_score, risk_level, critical_count, warning_count,
-            analysis_json, summary
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            analysis_json, summary, raw_text, candidate_name, candidate_email, hr_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         now_str,
         document_name,
@@ -87,7 +157,11 @@ def save_scan(document_name: str, input_type: str, analysis: Dict[str, Any]) -> 
         counts.get("critical", 0),
         counts.get("warning", 0),
         json.dumps(analysis),
-        analysis.get("summary", "")
+        analysis.get("summary", ""),
+        raw_text,
+        c_name,
+        c_email,
+        hr_status or "PENDING"
     ))
 
     scan_id = cursor.lastrowid
@@ -97,7 +171,7 @@ def save_scan(document_name: str, input_type: str, analysis: Dict[str, Any]) -> 
 
 
 def get_scan(scan_id: int) -> Optional[Dict[str, Any]]:
-    """Retrieves a single scan record with its full parsed analysis object."""
+    """Retrieves a single scan record with its parsed analysis and HR status."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -110,7 +184,112 @@ def get_scan(scan_id: int) -> Optional[Dict[str, Any]]:
 
     data = dict(row)
     data["analysis"] = json.loads(data["analysis_json"])
+    # Ensure default fields exist if NULL
+    data["hr_status"] = data.get("hr_status") or "PENDING"
+    data["candidate_name"] = data.get("candidate_name") or "Candidate / Student"
+    data["candidate_email"] = data.get("candidate_email") or ""
+    data["raw_text"] = data.get("raw_text") or ""
     return data
+
+
+def update_hr_review(
+    scan_id: int,
+    hr_status: str,
+    hr_reviewer: str,
+    hr_organization: str,
+    hr_notes: str
+) -> bool:
+    """Updates the Stage 2 HR Verification verdict for a scanned offer letter."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    cursor.execute("""
+        UPDATE scans
+        SET hr_status = ?,
+            hr_reviewer = ?,
+            hr_organization = ?,
+            hr_notes = ?,
+            hr_verified_at = ?
+        WHERE id = ?
+    """, (
+        hr_status,
+        hr_reviewer,
+        hr_organization,
+        hr_notes,
+        now_str,
+        scan_id
+    ))
+
+    success = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return success
+
+
+def get_hr_scans(status_filter: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    """Retrieves scans for the HR Verification Portal, with optional status filter."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    query = """
+        SELECT id, timestamp, document_name, input_type, company, role, stipend,
+               risk_score, risk_level, critical_count, warning_count, summary,
+               candidate_name, candidate_email, hr_status, hr_reviewer,
+               hr_organization, hr_notes, hr_verified_at, raw_text
+        FROM scans
+    """
+    params = []
+
+    if status_filter and status_filter.upper() != "ALL":
+        query += " WHERE hr_status = ?"
+        params.append(status_filter.upper())
+
+    query += " ORDER BY id DESC LIMIT ?"
+    params.append(limit)
+
+    cursor.execute(query, tuple(params))
+    rows = cursor.fetchall()
+    conn.close()
+
+    scans = []
+    for r in rows:
+        item = dict(r)
+        item["hr_status"] = item.get("hr_status") or "PENDING"
+        scans.append(item)
+    return scans
+
+
+def get_hr_metrics() -> Dict[str, Any]:
+    """Computes Stage 2 HR Verification pipeline metrics for the HR Portal."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) FROM scans")
+    total = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM scans WHERE hr_status = 'PENDING' OR hr_status IS NULL")
+    pending = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM scans WHERE hr_status = 'VERIFIED_GENUINE'")
+    verified_genuine = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM scans WHERE hr_status = 'FLAGGED_SCAM'")
+    flagged_scam = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM scans WHERE hr_status = 'REQUIRES_INFO'")
+    requires_info = cursor.fetchone()[0]
+
+    conn.close()
+
+    return {
+        "total": total,
+        "pending": pending,
+        "verified_genuine": verified_genuine,
+        "flagged_scam": flagged_scam,
+        "requires_info": requires_info
+    }
 
 
 def get_recent_scans(limit: int = 25) -> List[Dict[str, Any]]:
@@ -120,7 +299,8 @@ def get_recent_scans(limit: int = 25) -> List[Dict[str, Any]]:
 
     cursor.execute("""
         SELECT id, timestamp, document_name, input_type, company, role, stipend,
-               risk_score, risk_level, critical_count, warning_count, summary
+               risk_score, risk_level, critical_count, warning_count, summary,
+               candidate_name, hr_status, hr_reviewer, hr_verified_at
         FROM scans
         ORDER BY id DESC
         LIMIT ?
@@ -128,7 +308,12 @@ def get_recent_scans(limit: int = 25) -> List[Dict[str, Any]]:
     rows = cursor.fetchall()
     conn.close()
 
-    return [dict(r) for r in rows]
+    results = []
+    for r in rows:
+        d = dict(r)
+        d["hr_status"] = d.get("hr_status") or "PENDING"
+        results.append(d)
+    return results
 
 
 def get_analytics_summary() -> Dict[str, Any]:
@@ -152,6 +337,12 @@ def get_analytics_summary() -> Dict[str, Any]:
     avg_score_raw = cursor.fetchone()[0]
     avg_score = round(avg_score_raw, 1) if avg_score_raw else 0
 
+    cursor.execute("SELECT COUNT(*) FROM scans WHERE hr_status = 'PENDING' OR hr_status IS NULL")
+    pending_hr = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM scans WHERE hr_status = 'VERIFIED_GENUINE'")
+    verified_hr = cursor.fetchone()[0]
+
     conn.close()
 
     return {
@@ -160,8 +351,38 @@ def get_analytics_summary() -> Dict[str, Any]:
         "medium_risk": medium_count,
         "low_risk": low_count,
         "avg_risk_score": avg_score,
-        "high_risk_pct": round((high_count / total_scans * 100), 1) if total_scans > 0 else 0
+        "high_risk_pct": round((high_count / total_scans * 100), 1) if total_scans > 0 else 0,
+        "pending_hr": pending_hr,
+        "verified_hr": verified_hr
     }
+
+
+def verify_hr_login(username: str, password: str) -> Optional[Dict[str, Any]]:
+    """Validates HR login credentials."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM hr_users WHERE username = ? AND password = ?", (username, password))
+    row = cursor.fetchone()
+    conn.close()
+
+    if row:
+        return dict(row)
+    return None
+
+
+def get_hr_user(username: str) -> Optional[Dict[str, Any]]:
+    """Retrieves HR user profile by username."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM hr_users WHERE username = ?", (username,))
+    row = cursor.fetchone()
+    conn.close()
+
+    if row:
+        return dict(row)
+    return None
 
 
 def save_feedback(scan_id: int, rating: int, comments: str):

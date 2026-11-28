@@ -146,8 +146,16 @@ class JobShieldTestCase(unittest.TestCase):
             "hr_notes": "Official offer verified with InnovateLabs HR records."
         }, follow_redirects=True)
         self.assertEqual(r_verdict.status_code, 200)
-        self.assertIn(b"Verified Genuine", r_verdict.data)
+        self.assertIn(b"Side A: AI Engine Result", r_verdict.data)
+        self.assertIn(b"Side B: Corporate HR Result", r_verdict.data)
+        self.assertIn(b"DUAL-CERTIFIED", r_verdict.data)
         self.assertIn(b"Official offer verified with InnovateLabs HR records.", r_verdict.data)
+
+        # 6. Check Unified Dual-Portal Hub
+        r_portal = self.client.get("/dual-portal")
+        self.assertEqual(r_portal.status_code, 200)
+        self.assertIn(b"Unified Dual-Verification Portal", r_portal.data)
+        self.assertIn(b"Dual Certified Genuine", r_portal.data)
 
 if __name__ == "__main__":
     unittest.main()

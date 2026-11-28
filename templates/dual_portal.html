@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% block title %}Unified Dual-Verification Portal | JobShield AI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <!-- Top Hero Banner for Unified Portal -->
+    <div class="custom-card p-4 mb-4 shadow-sm bg-gradient border-0 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #1e3a8a 100%);">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="badge bg-primary text-uppercase px-3 py-1">Unified Dual-Result Hub</span>
+                    <span class="badge bg-info text-dark px-3 py-1">AI Detection + Corporate HR Audit</span>
+                </div>
+                <h3 class="fw-bold mb-1">Unified Dual-Verification Portal</h3>
+                <p class="text-white-50 mb-0 small">
+                    Every offer letter evaluated from both dimensions: automated Stage 1 AI Pre-Screening and finalized Stage 2 Corporate HR Authentication.
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+                    <i class="bi bi-plus-circle me-1"></i> Submit New Offer
+                </a>
+                <a href="{{ url_for('hr_portal_index') }}" class="btn btn-primary btn-sm rounded-pill px-3">
+                    <i class="bi bi-person-badge-fill me-1"></i> HR Verifier Login
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI Summary Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-primary">
+                <div class="small text-muted text-uppercase fw-bold mb-1">Total Submissions</div>
+                <div class="fs-2 fw-bold text-dark">{{ metrics.total }}</div>
+                <div class="small text-muted">Dual-monitored offers</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-success bg-success bg-opacity-10">
+                <div class="small text-success text-uppercase fw-bold mb-1">
+                    <i class="bi bi-patch-check-fill me-1"></i> Dual Certified Genuine
+                </div>
+                <div class="fs-2 fw-bold text-success">{{ metrics.verified_genuine }}</div>
+                <div class="small text-muted">AI Low-Risk + HR Authenticated</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-danger bg-danger bg-opacity-10">
+                <div class="small text-danger text-uppercase fw-bold mb-1">
+                    <i class="bi bi-shield-slash-fill me-1"></i> Confirmed Scams Blocked
+                </div>
+                <div class="fs-2 fw-bold text-danger">{{ metrics.flagged_scam }}</div>
+                <div class="small text-muted">Flagged by AI + HR Banned</div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="custom-card p-3 h-100 border-top border-3 border-warning bg-warning bg-opacity-10">
+                <div class="small text-warning-emphasis text-uppercase fw-bold mb-1">
+                    <i class="bi bi-hourglass-split me-1"></i> Awaiting HR Finalization
+                </div>
+                <div class="fs-2 fw-bold text-warning-emphasis">{{ metrics.pending }}</div>
+                <div class="small text-muted">AI Completed • HR Queued</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="custom-card p-3 mb-4 shadow-sm bg-light">
+        <form action="{{ url_for('dual_portal') }}" method="GET" class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" class="form-control" name="q" value="{{ search_query }}" placeholder="Search by Candidate Name, Company, Role, or Reference ID...">
+                    {% if search_query %}
+                    <a href="{{ url_for('dual_portal', status=current_filter) }}" class="btn btn-outline-secondary">Clear</a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="col-md-6 d-flex flex-wrap justify-content-md-end gap-1">
+                <a href="{{ url_for('dual_portal', status='ALL', q=search_query) }}" class="btn btn-sm rounded-pill {% if current_filter == 'ALL' or not current_filter %}btn-dark{% else %}btn-outline-secondary bg-white{% endif %}">
+                    All Dual Records
+                </a>
+                <a href="{{ url_for('dual_portal', status='VERIFIED_GENUINE', q=search_query) }}" class="btn btn-sm rounded-pill {% if current_filter == 'VERIFIED_GENUINE' %}btn-success{% else %}btn-outline-success bg-white{% endif %}">
+                    <i class="bi bi-patch-check-fill me-1"></i> Certified Genuine
+                </a>
+                <a href="{{ url_for('dual_portal', status='FLAGGED_SCAM', q=search_query) }}" class="btn btn-sm rounded-pill {% if current_filter == 'FLAGGED_SCAM' %}btn-danger{% else %}btn-outline-danger bg-white{% endif %}">
+                    <i class="bi bi-shield-slash-fill me-1"></i> Confirmed Scam
+                </a>
+                <a href="{{ url_for('dual_portal', status='PENDING', q=search_query) }}" class="btn btn-sm rounded-pill {% if current_filter == 'PENDING' %}btn-warning text-dark{% else %}btn-outline-warning bg-white text-dark{% endif %}">
+                    <i class="bi bi-clock me-1"></i> In Review
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Dual Results Cards Grid -->
+    <div class="row g-4">
+        {% for s in scans %}
+        <div class="col-lg-6">
+            <div class="custom-card h-100 shadow-sm border-top border-4 {% if s.hr_status == 'VERIFIED_GENUINE' %}border-success{% elif s.hr_status == 'FLAGGED_SCAM' %}border-danger{% elif s.risk_level == 'HIGH' %}border-danger{% else %}border-primary{% endif %}">
+                <div class="card-body p-4 d-flex flex-column justify-content-between">
+                    
+                    <div>
+                        <!-- Top Metadata -->
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <span class="badge bg-secondary small text-uppercase">Reference #JSA-{{ s.id }}</span>
+                                <h5 class="fw-bold mt-1 mb-0 text-dark">{{ s.company or "Unspecified Company" }}</h5>
+                                <div class="small text-secondary">{{ s.role or "Position Unspecified" }}</div>
+                            </div>
+                            <div class="text-end">
+                                <span class="small text-muted d-block">{{ s.timestamp }}</span>
+                                <span class="small fw-semibold text-dark">{{ s.candidate_name or "Candidate" }}</span>
+                            </div>
+                        </div>
+
+                        <hr class="my-3">
+
+                        <!-- Side-by-Side Dual Detection Results -->
+                        <div class="row g-2 p-2 rounded-3 bg-light border border-secondary border-opacity-10 mb-3">
+                            
+                            <!-- SIDE A: AI Result -->
+                            <div class="col-6 border-end pe-2">
+                                <div class="small text-uppercase fw-bold text-muted mb-1">
+                                    <i class="bi bi-cpu text-primary me-1"></i> Side A: AI Result
+                                </div>
+                                <div class="d-flex align-items-center gap-1 mb-1">
+                                    <span class="fs-5 fw-bold {% if s.risk_level == 'HIGH' %}text-danger{% elif s.risk_level == 'MEDIUM' %}text-warning{% else %}text-success{% endif %}">
+                                        {{ s.risk_score }}/100
+                                    </span>
+                                    <span class="risk-badge py-0 px-2 small {% if s.risk_level == 'HIGH' %}badge-high{% elif s.risk_level == 'MEDIUM' %}badge-medium{% else %}badge-low{% endif %}">
+                                        {{ s.risk_level }}
+                                    </span>
+                                </div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">
+                                    {{ s.critical_count }} Critical • {{ s.warning_count }} Warnings
+                                </div>
+                            </div>
+
+                            <!-- SIDE B: HR Result -->
+                            <div class="col-6 ps-2">
+                                <div class="small text-uppercase fw-bold text-muted mb-1">
+                                    <i class="bi bi-person-badge text-primary me-1"></i> Side B: HR Result
+                                </div>
+                                <div>
+                                    {% if s.hr_status == 'VERIFIED_GENUINE' %}
+                                    <span class="badge bg-success small py-1 px-2">
+                                        <i class="bi bi-patch-check-fill me-1"></i> Certified Genuine
+                                    </span>
+                                    <div class="small text-muted mt-1" style="font-size: 0.75rem;">
+                                        By {{ s.hr_reviewer or "Corporate HR" }}
+                                    </div>
+                                    {% elif s.hr_status == 'FLAGGED_SCAM' %}
+                                    <span class="badge bg-danger small py-1 px-2">
+                                        <i class="bi bi-shield-slash-fill me-1"></i> Confirmed Scam
+                                    </span>
+                                    <div class="small text-muted mt-1" style="font-size: 0.75rem;">
+                                        By {{ s.hr_reviewer or "Corporate HR" }}
+                                    </div>
+                                    {% elif s.hr_status == 'REQUIRES_INFO' %}
+                                    <span class="badge bg-info text-dark small py-1 px-2">
+                                        <i class="bi bi-question-circle-fill me-1"></i> Needs Info
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-warning text-dark small py-1 px-2">
+                                        <i class="bi bi-hourglass-split me-1"></i> In HR Queue
+                                    </span>
+                                    <div class="small text-muted mt-1" style="font-size: 0.75rem;">
+                                        Awaiting HR Sign-off
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Combined Final Assessment Note -->
+                        {% if s.hr_notes %}
+                        <div class="p-2 rounded bg-white border small text-secondary mb-3">
+                            <strong class="text-dark"><i class="bi bi-chat-quote text-primary me-1"></i>HR Final Verdict:</strong>
+                            {{ s.hr_notes }}
+                        </div>
+                        {% else %}
+                        <div class="small text-muted fst-italic mb-3">
+                            {{ s.summary|truncate(120) if s.summary else "Awaiting complete dual finalization." }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Bottom Action Buttons -->
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <a href="{{ url_for('dual_result', scan_id=s.id) }}" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold">
+                            <i class="bi bi-layout-split me-1"></i> View Dual Dossier (Both Results)
+                        </a>
+
+                        <div class="d-flex gap-1">
+                            <a href="{{ url_for('hr_review_offer', scan_id=s.id) }}" class="btn btn-outline-secondary btn-sm rounded-pill" title="Review in HR Portal">
+                                <i class="bi bi-pencil-square"></i> HR Review
+                            </a>
+                            <a href="{{ url_for('view_report', scan_id=s.id) }}" class="btn btn-outline-info btn-sm rounded-pill" title="Candidate Report">
+                                <i class="bi bi-file-earmark-medical"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12 text-center py-5">
+            <div class="p-5 bg-white rounded-4 shadow-sm">
+                <i class="bi bi-inbox fs-1 text-muted d-block mb-3"></i>
+                <h5 class="fw-bold text-dark">No Dual-Verification Records Found</h5>
+                <p class="text-muted small">No offer letters matched your search criteria. Submit an offer letter to see both AI and HR results together.</p>
+                <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm rounded-pill px-4">
+                    <i class="bi bi-plus-circle me-1"></i> Analyze an Offer Now
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

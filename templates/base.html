@@ -50,6 +50,11 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if '/dual' in request.path or '/certificate' in request.path %}active fw-semibold text-white{% endif %}" href="{{ url_for('dual_portal') }}">
+                            <i class="bi bi-layout-split text-info me-1"></i> Dual-Result Hub
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {% if request.path == '/history' %}active fw-semibold text-white{% endif %}" href="{{ url_for('history') }}">
                             <i class="bi bi-clock-history me-1"></i> Scan Archive
                         </a>

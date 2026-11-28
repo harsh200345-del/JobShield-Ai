@@ -261,6 +261,54 @@ def get_hr_scans(status_filter: Optional[str] = None, limit: int = 100) -> List[
     return scans
 
 
+def get_dual_portal_scans(
+    status_filter: Optional[str] = None,
+    search_query: Optional[str] = None,
+    limit: int = 100
+) -> List[Dict[str, Any]]:
+    """Retrieves scans for the Unified Dual-Verification Portal with filtering and search."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    query = """
+        SELECT id, timestamp, document_name, input_type, company, role, stipend,
+               risk_score, risk_level, critical_count, warning_count, summary,
+               candidate_name, candidate_email, hr_status, hr_reviewer,
+               hr_organization, hr_notes, hr_verified_at, raw_text, analysis_json
+        FROM scans
+        WHERE 1=1
+    """
+    params = []
+
+    if status_filter and status_filter.upper() != "ALL":
+        query += " AND hr_status = ?"
+        params.append(status_filter.upper())
+
+    if search_query and search_query.strip():
+        q = f"%{search_query.strip()}%"
+        query += " AND (company LIKE ? OR role LIKE ? OR candidate_name LIKE ? OR document_name LIKE ? OR id LIKE ?)"
+        params.extend([q, q, q, q, q])
+
+    query += " ORDER BY id DESC LIMIT ?"
+    params.append(limit)
+
+    cursor.execute(query, tuple(params))
+    rows = cursor.fetchall()
+    conn.close()
+
+    scans = []
+    for r in rows:
+        item = dict(r)
+        item["hr_status"] = item.get("hr_status") or "PENDING"
+        item["candidate_name"] = item.get("candidate_name") or "Candidate / Student"
+        try:
+            item["analysis"] = json.loads(item.get("analysis_json", "{}"))
+        except Exception:
+            item["analysis"] = {}
+        scans.append(item)
+    return scans
+
+
 def get_hr_metrics() -> Dict[str, Any]:
     """Computes Stage 2 HR Verification pipeline metrics for the HR Portal."""
     conn = get_db_connection()

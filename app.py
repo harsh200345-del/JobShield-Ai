@@ -13,7 +13,8 @@ from config import Config
 from database import (
     init_db, save_scan, get_scan, get_recent_scans,
     get_analytics_summary, save_feedback, update_hr_review,
-    get_hr_scans, get_hr_metrics, verify_hr_login, get_hr_user
+    get_hr_scans, get_hr_metrics, verify_hr_login, get_hr_user,
+    get_dual_portal_scans
 )
 from document_extractor import extract_text_from_pdf, extract_text_from_txt, clean_extracted_text
 from analysis_engine import JobShieldAnalyzer
@@ -267,8 +268,8 @@ def hr_review_offer(scan_id: int):
             "REQUIRES_INFO": "Marked Inconclusive / Further Info Required",
             "PENDING": "Marked Pending Review"
         }
-        flash(f"Stage 2 HR Verification recorded: {status_labels.get(hr_status, hr_status)}! The public candidate report is now updated.", "success")
-        return redirect(url_for("view_report", scan_id=scan_id))
+        flash(f"Stage 2 HR Verification recorded: {status_labels.get(hr_status, hr_status)}! Both AI & HR results are now finalized together.", "success")
+        return redirect(url_for("dual_result", scan_id=scan_id))
 
     hr_user = session.get("hr_user") or {
         "full_name": "Priya Mehta",
@@ -277,6 +278,40 @@ def hr_review_offer(scan_id: int):
     }
 
     return render_template("hr_review.html", scan=scan, analysis=scan["analysis"], hr_user=hr_user)
+
+
+@app.route("/dual-portal")
+def dual_portal():
+    """
+    Unified Dual-Verification Portal:
+    A centralized public & HR hub where results from both AI side and HR side are presented together at one place.
+    """
+    status_filter = request.args.get("status", "ALL")
+    search_query = request.args.get("q", "").strip()
+    scans = get_dual_portal_scans(status_filter=status_filter, search_query=search_query, limit=100)
+    metrics = get_hr_metrics()
+    return render_template(
+        "dual_portal.html",
+        scans=scans,
+        metrics=metrics,
+        current_filter=status_filter,
+        search_query=search_query
+    )
+
+
+@app.route("/dual-result/<int:scan_id>")
+@app.route("/certificate/<int:scan_id>")
+def dual_result(scan_id: int):
+    """
+    Unified Dual-Verification Dossier:
+    Presents the finalized AI detection results and finalized HR determination side-by-side at one place.
+    """
+    scan = get_scan(scan_id)
+    if not scan:
+        flash("Verification record not found.", "warning")
+        return redirect(url_for("dual_portal"))
+
+    return render_template("dual_result.html", scan=scan, analysis=scan["analysis"])
 
 
 @app.route("/hr/quick-action/<int:scan_id>/<action>", methods=["POST"])
